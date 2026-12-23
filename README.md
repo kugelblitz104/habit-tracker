@@ -139,7 +139,7 @@ uv run pytest tests/test_tasks.py::TestListTasks::test_x  # one test
 
 `tests/test_habit_stats.py` is pure arithmetic with in-memory objects — no database, no
 fixtures. It also runs a **KPI parity harness** against the front-end: the shared case table
-lives in the sibling repo at `src/test-support/kpi-parity-cases.json`, located via the
+lives in the sibling repo at `packages/data/src/test-support/kpi-parity-cases.json`, located via the
 `KPI_PARITY_CASES` env var. If that repo isn't checked out the parity tests skip with an
 explicit message.
 
@@ -176,7 +176,7 @@ OA='import json,sys;from habit_tracker.main import app;print(json.dumps(app.open
 ```
 
 Both diffs must be empty. If a break is deliberate, regenerate the client in the same change
-(`npm run generate-api` in the front-end, with this API on :8080) and append new properties
+(`bun run generate-api` in the front-end, with this API on :8080) and append new properties
 **last** so existing positional arguments in the generated client don't shift.
 
 ## Docker
