@@ -300,3 +300,8 @@ CLAUDE.local.md
 
 # Playwright MCP testing, log files. and temp files
 .playwright-mcp
+
+# Roadmap and its issues: local-only planning notes
+/ROADMAP.md
+/ROADMAP-DONE.md
+/.scratch/roadmap/
