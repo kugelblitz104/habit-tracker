@@ -184,8 +184,8 @@ def test_auto_skipped_dates_is_linear_in_range():
 # --------------------------------------------------------------------------- #
 #
 # The frontend re-implements this module in
-# ``src/features/trackers/utils/kpi-utils.ts`` + ``kpi-adapter.ts`` so a habit
-# toggle can patch its ``['kpis']`` / ``['streaks']`` caches optimistically.
+# ``packages/data/src/features/trackers/utils/kpi-utils.ts`` + ``kpi-adapter.ts``
+# so a habit toggle can patch its ``['kpis']`` / ``['streaks']`` caches optimistically.
 # Both repos run the SAME committed table of cases, so a change to either
 # implementation without the other turns one of the two suites red.
 #
@@ -207,6 +207,8 @@ _REPO_ROOT = Path(__file__).resolve().parents[1]
 _DEFAULT_PARITY_PATH = (
     _REPO_ROOT.parent
     / "habit-tracker-front-end"
+    / "packages"
+    / "data"
     / "src"
     / "test-support"
     / "kpi-parity-cases.json"
@@ -216,8 +218,9 @@ _PARITY_PATH = Path(os.environ.get(_PARITY_ENV_VAR) or _DEFAULT_PARITY_PATH)
 _SKIP_REASON = (
     f"Cross-repo KPI parity cases not found at {_PARITY_PATH}. The file is "
     f"canonical in the frontend repo at "
-    f"habit-tracker-front-end/src/test-support/kpi-parity-cases.json - check that "
-    f"repo out beside this one, or set {_PARITY_ENV_VAR} to the file's path. "
+    f"habit-tracker-front-end/packages/data/src/test-support/"
+    f"kpi-parity-cases.json - check that repo out beside this one, or "
+    f"set {_PARITY_ENV_VAR} to the file's path. "
     f"Skipping means frontend/backend KPI parity is UNVERIFIED, not verified."
 )
 

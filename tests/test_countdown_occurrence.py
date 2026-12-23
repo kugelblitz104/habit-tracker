@@ -1,11 +1,11 @@
 """Cross-repo parity for countdown recurrence.
 
 ``services.notifications.next_occurrence`` re-implements the front-end's
-``nextOccurrence`` (features/countdowns/utils/countdown.ts), because the server
-now has to know when a repeating countdown next fires. Both repos run the same
+``nextOccurrence`` (apps/web/src/features/countdowns/utils/countdown.ts), because
+the server now has to know when a repeating countdown next fires. Both repos run the same
 committed table, canonical in the FRONT-END repo at
-``src/test-support/countdown-occurrence-cases.json``, so a change to either side
-without the other turns one suite red.
+``apps/web/src/test-support/countdown-occurrence-cases.json``, so a change to
+either side without the other turns one suite red.
 
 Point COUNTDOWN_PARITY_CASES at the file if the sibling checkout lives
 elsewhere. Without it these tests SKIP loudly: a skip means parity is
@@ -25,6 +25,8 @@ _ENV_VAR = "COUNTDOWN_PARITY_CASES"
 _DEFAULT_PATH = (
     Path(__file__).resolve().parents[2]
     / "habit-tracker-front-end"
+    / "apps"
+    / "web"
     / "src"
     / "test-support"
     / "countdown-occurrence-cases.json"
@@ -33,7 +35,7 @@ _PATH = Path(os.environ.get(_ENV_VAR) or _DEFAULT_PATH)
 
 _SKIP_REASON = (
     f"Countdown parity cases not found at {_PATH}. The file is canonical in the "
-    f"front-end repo at habit-tracker-front-end/src/test-support/"
+    f"front-end repo at habit-tracker-front-end/apps/web/src/test-support/"
     f"countdown-occurrence-cases.json - check that repo out beside this one, or "
     f"set {_ENV_VAR} to its path. Skipping means countdown recurrence parity is "
     f"UNVERIFIED, not verified."
