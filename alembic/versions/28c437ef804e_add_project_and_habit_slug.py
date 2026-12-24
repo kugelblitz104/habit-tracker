@@ -6,19 +6,18 @@ Create Date: 2026-08-03 14:37:18.940232
 
 """
 
-from typing import Sequence, Union
+from collections.abc import Sequence
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 
 from habit_tracker.core.slugs import next_free_slug, slugify
 
-
 # revision identifiers, used by Alembic.
 revision: str = "28c437ef804e"
-down_revision: Union[str, Sequence[str], None] = "5eb9aeab1c1e"
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | Sequence[str] | None = "5eb9aeab1c1e"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 # (table, the column its slug derives from). Both are NOT NULL, so the backfill

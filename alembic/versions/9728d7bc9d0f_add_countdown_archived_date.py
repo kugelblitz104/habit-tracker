@@ -8,17 +8,16 @@ Nullable, so every existing countdown starts live. Downgrade drops the column
 and with it which countdowns had been archived.
 """
 
-from typing import Sequence, Union
+from collections.abc import Sequence
 
-from alembic import op
 import sqlalchemy as sa
-
+from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "9728d7bc9d0f"
-down_revision: Union[str, Sequence[str], None] = "36d838ea843f"
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | Sequence[str] | None = "36d838ea843f"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
