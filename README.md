@@ -23,6 +23,10 @@ developed together.
 - **Time tracking** — stopwatch and pomodoro entries attributed to a task or project, with a
   running-entry endpoint and a grouped summary. Subtask time rolls up to the parent's project.
 - **Countdowns** — recurring or one-off target dates, grouped into colour-owning categories.
+- **Journal** — one entry per day, with an optional gratitude answer and day quality, plus an
+  Obsidian importer.
+- **Reminders** — Web Push notifications for tasks, habits and countdowns, sent by a scheduler
+  inside the API process.
 - **Calendar** — ICS feeds fetched, parsed and expanded into dated events.
 - **Integrations** — Azure DevOps (cloud and on-prem) and GitHub, with per-profile PATs
   encrypted at rest, task sync, and publish.
@@ -45,6 +49,7 @@ developed together.
 | Encryption | `cryptography` (Fernet) for integration secrets |
 | Calendar | icalendar + recurring-ical-events |
 | Email | aiosmtplib |
+| Push | http-ece + py-vapid over httpx |
 | Tests | pytest, pytest-asyncio, pytest-xdist, factory_boy |
 | Lint / format | basedpyright, ruff |
 | Package manager | uv (Python 3.11+) |
@@ -96,6 +101,7 @@ CORS_ORIGINS=http://localhost:5173,http://localhost:3000
 | `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` / `SMTP_FROM` | blank / `587` | Password-reset email delivery. With `SMTP_HOST` blank the reset link is logged instead of sent, so the flow works offline |
 | `RESET_URL_BASE` | `http://localhost:3000/reset-password` | Front-end page the emailed reset link points at |
 | `INTEGRATION_ENCRYPTION_KEY` | derived from `SECRET_KEY` | Fernet key for encrypting integration PATs. Generate one with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. Rotating `SECRET_KEY` while this is blank invalidates stored PATs |
+| `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | blank | Web Push reminders. Both are needed; with either blank the scheduler does not start and the front end hides the feature. `.env.example` has the command that generates a key. Changing the key unsubscribes every device |
 
 ### Run the local stack
 
@@ -201,19 +207,19 @@ src/habit_tracker/
 ├── core/
 │   ├── config.py           # pydantic-settings
 │   ├── dependencies.py     # Auth and ownership helpers
-│   ├── http.py             # Shared response/error shapes
+│   ├── clock.py            # The one server clock read
+│   ├── rate_limit.py       # Auth rate limits, configured in rate_limits.toml
+│   ├── route_helpers.py    # Paging, bulk delete and conflict helpers
 │   ├── security.py         # Hashing and JWTs
 │   ├── crypto.py           # Fernet encryption for integration PATs
 │   ├── slugs.py            # Slug generation and lookup
 │   └── email.py            # SMTP delivery
 ├── models/                 # Pydantic request/response models, one per entity
-├── routers/                # auth, users, profiles, projects, tasks, time_entries,
-│                           # habits, trackers, countdowns, countdown_categories,
-│                           # calendar_connections, integrations, imports, backup
+├── routers/                # One per resource; habits are split across habits,
+│                           # habit_detail, habit_reads and habit_profile_reads
 ├── schemas/db_models.py    # Every SQLAlchemy table
-└── services/               # habit_stats, calendar_events, profile_backup,
-                            # task_export, countdown_categories, loop_format,
-                            # integrations/
+└── services/               # Logic shared by routers: stats, notifications, web push,
+                            # backup, exports, imports, integrations/
 
 alembic/versions/           # Migrations
 tests/                      # pytest suite + factories
@@ -231,7 +237,7 @@ rather than reimplementing 404/403 checks in a router.
 
 Every list endpoint caps `limit` at 100. Clients that filter in memory must page.
 
-**Auth** — `POST /auth/{register,login,refresh,forgot-password,reset-password}`
+**Auth** — `POST /auth/{register,login,refresh,logout,forgot-password,reset-password}`
 
 **Users** — `GET /users/`, `GET /users/me`, `GET|PUT|PATCH|DELETE /users/{user_id}`
 
@@ -255,6 +261,10 @@ Every list endpoint caps `limit` at 100. Clients that filter in memory must page
 **Countdowns** — `GET|POST|DELETE /countdowns/`, `GET|PATCH|DELETE /countdowns/{countdown_id}`,
 and the same shape under `/countdown-categories/`
 
+**Journal** — `GET|DELETE /journal/`, `GET|PUT|DELETE /journal/{entry_date}`
+
+**Push** — `GET /push/vapid-public-key`, `POST|DELETE /push/subscriptions`, `POST /push/test`
+
 **Calendar** — `GET|POST /calendar-connections/`, `GET /calendar-connections/events`,
 `GET|PATCH|DELETE /calendar-connections/{connection_id}`
 
@@ -262,7 +272,7 @@ and the same shape under `/countdown-categories/`
 `POST /integrations/{connection_id}/{sync,publish}`
 
 **Backup and import** — `GET /backup/profiles/{profile_id}`, `POST /backup/profiles`,
-`GET|POST /import/loop-habit-tracker`
+`GET|POST /import/loop-habit-tracker`, `POST /import/journal`
 
 The `DELETE` on a collection route is a bulk delete scoped to one profile.
 
