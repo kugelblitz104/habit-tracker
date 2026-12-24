@@ -87,7 +87,7 @@ class TestPasswordHashing:
         password = "x" + "é" * 50
 
         # Production's bcrypt: the suite's md5_crypt has no such limit.
-        hashed = pwd_context.hash(_password_bytes(password), scheme="bcrypt")
+        hashed = pwd_context.handler("bcrypt").hash(_password_bytes(password))
 
         assert verify_password(password, hashed) is True
 
