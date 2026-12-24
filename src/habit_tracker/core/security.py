@@ -11,12 +11,18 @@ logger = logging.getLogger(__name__)
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
+def _password_bytes(password: str) -> bytes:
+    """bcrypt reads only the first 72 bytes, and since 5.0 raises on anything
+    longer. Truncating keeps longer passwords hashed before that working."""
+    return password.encode()[:72]
+
+
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    return pwd_context.verify(plain_password, hashed_password)
+    return pwd_context.verify(_password_bytes(plain_password), hashed_password)
 
 
 def get_password_hash(plain_password: str) -> str:
-    return pwd_context.hash(plain_password)
+    return pwd_context.hash(_password_bytes(plain_password))
 
 
 def create_access_token(
