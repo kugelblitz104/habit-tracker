@@ -6,7 +6,7 @@ authors = [{name = "Justin Jones", email = "kugelblitz404@proton.me"}]
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "dotenv",
+    "python-dotenv>=1.0.0",
     "sqlalchemy",
     "fastapi[standard]",
     "pydantic[email]",
@@ -29,7 +29,7 @@ dependencies = [
 
 [tool.uv]
 package = true
-native-tls = true
+system-certs = true
 
 [dependency-groups]
 test = [
