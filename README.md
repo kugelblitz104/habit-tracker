@@ -146,12 +146,13 @@ explicit message.
 ## Lint and Format
 
 ```bash
-uv run ruff check src tests
-uv run ruff format src tests
+uv run ruff check
+uv run ruff format
 uv run basedpyright
 ```
 
-All three are clean; a finding is one you introduced. Four rule families are disabled in
+All three are clean; a finding is one you introduced. CI runs them with the tests and a check that
+every model change has a migration. Four rule families are disabled in
 `pyproject.toml` with the reasoning inline — read those comments before re-enabling anything.
 
 ## Migrations

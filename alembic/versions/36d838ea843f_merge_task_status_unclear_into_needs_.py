@@ -9,16 +9,15 @@ One UPDATE covers subtasks too; they are rows in the same table.
 
 """
 
-from typing import Sequence, Union
+from collections.abc import Sequence
 
 from alembic import op
 
-
 # revision identifiers, used by Alembic.
 revision: str = "36d838ea843f"
-down_revision: Union[str, Sequence[str], None] = "5508c9153583"
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | Sequence[str] | None = "5508c9153583"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 _UNCLEAR = 9
 _NEEDS_INFO = 4

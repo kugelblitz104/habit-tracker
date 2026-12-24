@@ -1,0 +1,58 @@
+name: CI
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+
+permissions:
+    contents: read
+
+env:
+    DATABASE_URL: postgresql+asyncpg://habit_tracker:dev_password@localhost:5432/habit_tracker_dev
+    SECRET_KEY: secret_key_for_testing
+
+jobs:
+    check:
+        runs-on: ubuntu-latest
+        services:
+            postgres:
+                image: postgres:16-alpine
+                env:
+                    POSTGRES_USER: habit_tracker
+                    POSTGRES_PASSWORD: dev_password
+                    POSTGRES_DB: habit_tracker_dev
+                ports:
+                    - 5432:5432
+                options: >-
+                    --health-cmd "pg_isready -U habit_tracker -d habit_tracker_dev"
+                    --health-interval 5s
+                    --health-timeout 5s
+                    --health-retries 10
+        steps:
+            - uses: actions/checkout@v7
+              with:
+                  path: habit-tracker
+            # The parity tests read case tables from the front-end repo and skip
+            # when it is not checked out beside this one.
+            - uses: actions/checkout@v7
+              with:
+                  repository: kugelblitz104/habit-tracker-front-end
+                  path: habit-tracker-front-end
+            - uses: astral-sh/setup-uv@v9.0.0
+              with:
+                  working-directory: habit-tracker
+            - run: uv sync --frozen --all-groups
+              working-directory: habit-tracker
+            - run: uv run ruff check
+              working-directory: habit-tracker
+            - run: uv run ruff format --check
+              working-directory: habit-tracker
+            - run: uv run basedpyright
+              working-directory: habit-tracker
+            # The tests build tables from the models, so only this step runs the
+            # migrations and catches a model change that has none.
+            - run: uv run alembic upgrade head && uv run alembic check
+              working-directory: habit-tracker
+            - run: uv run pytest -n auto
+              working-directory: habit-tracker
