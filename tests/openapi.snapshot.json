@@ -4020,7 +4020,7 @@
           "authentication"
         ],
         "summary": "Logout",
-        "description": "Revoke every access and refresh token issued to the current user.\n\nThe token version is per user, so this ends the session on every device,\nnot only the one that called it.",
+        "description": "Revoke the access and refresh tokens of the session that called this.\n\nOther devices stay signed in. Changing the password signs out all of them.",
         "operationId": "logout_auth_logout_post",
         "responses": {
           "200": {

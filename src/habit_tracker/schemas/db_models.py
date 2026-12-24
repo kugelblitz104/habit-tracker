@@ -49,6 +49,24 @@ class User(Base):
     )
 
 
+class RevokedSession(Base):
+    """A signed-out session: the `sid` claim its tokens share.
+
+    Rows are only needed until the session's last refresh token would have
+    expired; `/auth/logout` prunes older ones.
+    """
+
+    __tablename__ = "revoked_session"
+
+    sid: Mapped[str] = mapped_column(String, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    revoked_date: Mapped[datetime] = mapped_column(
+        DateTime, default=utc_now, nullable=False
+    )
+
+
 class Profile(Base):
     __tablename__ = "profile"
 
