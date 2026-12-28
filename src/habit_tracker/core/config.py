@@ -30,15 +30,11 @@ class Settings(BaseSettings):
     reset_token_expiry_minutes: int = 30
 
     # --- Password-reset email delivery ---------------------------------------
-    # Provider-agnostic SMTP. Works with Resend (smtp.resend.com), SendGrid,
-    # Mailgun, etc. — switching providers is just env vars. When smtp_host is
-    # blank (local dev), send_email() logs the reset link instead of sending,
-    # so the whole flow is testable offline.
-    smtp_host: str = ""
-    smtp_port: int = 587
-    smtp_user: str = ""
-    smtp_password: str = ""
-    smtp_from: str = "Habit Tracker <noreply@localhost>"
+    # Sent through Resend. When resend_api_key is blank (local dev), send_email()
+    # logs the reset link instead of sending, so the whole flow is testable
+    # offline. email_from must be on a domain verified in Resend.
+    resend_api_key: str = ""
+    email_from: str = "Habit Tracker <noreply@localhost>"
 
     # When false, /auth/register returns 403 unless the user table is empty
     # (so a fresh instance can still create its first account).
