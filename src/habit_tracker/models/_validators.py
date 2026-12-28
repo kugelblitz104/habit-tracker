@@ -26,6 +26,7 @@ from zoneinfo import available_timezones
 
 from pydantic import ValidationInfo
 
+from habit_tracker.core.security import BCRYPT_MAX_BYTES
 from habit_tracker.services.notifications import CONFIG
 
 _HEX_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
@@ -174,6 +175,35 @@ def non_empty_token(v: str | None) -> str | None:
     if v is not None and not v.strip():
         raise ValueError("token (PAT) cannot be empty")
     return v.strip() if v is not None else v
+
+
+@overload
+def validate_new_password(v: str) -> str: ...
+@overload
+def validate_new_password(v: None) -> None: ...
+def validate_new_password(v: str | None) -> str | None:
+    """The web forms check the same rules (`validationPatterns.password`).
+
+    Only for a password being set. Signing in must accept ones set before
+    these rules.
+    """
+    if v is None:
+        return None
+    if len(v) < 8:
+        raise ValueError("Password must be at least 8 characters")
+    if len(v.encode()) > BCRYPT_MAX_BYTES:
+        raise ValueError(
+            f"Password must be at most {BCRYPT_MAX_BYTES} bytes "
+            "(accented letters and emoji count as more than one)"
+        )
+    for pattern, required in (
+        ("[A-Z]", "an uppercase letter"),
+        ("[a-z]", "a lowercase letter"),
+        ("[0-9]", "a number"),
+    ):
+        if not re.search(pattern, v):
+            raise ValueError(f"Password must contain {required}")
+    return v
 
 
 def validate_reminder_offsets(v: list[int] | None) -> list[int] | None:

@@ -26,7 +26,7 @@ class TestUserRegistration:
                 "first_name": "John",
                 "last_name": "Doe",
                 "email": "newuser@example.com",
-                "plaintext_password": "securepassword123",
+                "plaintext_password": "Securepassword123",
             },
         )
         assert response.status_code == 201
@@ -55,7 +55,7 @@ class TestUserRegistration:
                 "first_name": "John",
                 "last_name": "Doe",
                 "email": "existing@example.com",
-                "plaintext_password": "securepassword123",
+                "plaintext_password": "Securepassword123",
             },
         )
         assert response.status_code == 400
@@ -73,7 +73,7 @@ class TestUserRegistration:
                 "first_name": "John",
                 "last_name": "Doe",
                 "email": "new@example.com",
-                "plaintext_password": "securepassword123",
+                "plaintext_password": "Securepassword123",
             },
         )
         assert response.status_code == 400
@@ -88,7 +88,7 @@ class TestUserRegistration:
                 "first_name": "John",
                 "last_name": "Doe",
                 "email": "not-an-email",
-                "plaintext_password": "securepassword123",
+                "plaintext_password": "Securepassword123",
             },
         )
         assert response.status_code == 422
@@ -102,7 +102,7 @@ class TestUserRegistration:
                 "first_name": "John",
                 "last_name": "Doe",
                 "email": "test@example.com",
-                "plaintext_password": "securepassword123",
+                "plaintext_password": "Securepassword123",
             },
         )
         assert response.status_code == 422
@@ -114,7 +114,7 @@ class TestUserRegistration:
                 "username": "newuser",
                 "first_name": "John",
                 "last_name": "Doe",
-                "plaintext_password": "securepassword123",
+                "plaintext_password": "Securepassword123",
             },
         )
         assert response.status_code == 422
@@ -140,7 +140,7 @@ class TestUserRegistration:
                 "first_name": "Token",
                 "last_name": "User",
                 "email": "tokenuser@example.com",
-                "plaintext_password": "securepassword123",
+                "plaintext_password": "Securepassword123",
             },
         )
         assert response.status_code == 201
@@ -154,7 +154,7 @@ class TestUserRegistration:
 
     async def test_register_password_hashing(self, client, db_session):
         """Verify password is hashed, not stored in plaintext."""
-        plaintext_password = "mysecretpassword123"
+        plaintext_password = "Mysecretpassword123"
         response = await client.post(
             "/auth/register",
             json={
@@ -390,7 +390,7 @@ class TestResetPassword:
         token = create_reset_token(data={"sub": str(user.id)})
         response = await client.post(
             "/auth/reset-password",
-            json={"token": token, "new_password": "brandnewpass1"},
+            json={"token": token, "new_password": "Brandnewpass1"},
         )
         assert response.status_code == 200
 
@@ -404,7 +404,7 @@ class TestResetPassword:
         # ...and the new one does.
         new_login = await client.post(
             "/auth/login",
-            data={"username": "resetme", "password": "brandnewpass1"},
+            data={"username": "resetme", "password": "Brandnewpass1"},
         )
         assert new_login.status_code == 200
 
@@ -419,7 +419,7 @@ class TestResetPassword:
 
         response = await client.post(
             "/auth/reset-password",
-            json={"token": access_token, "new_password": "brandnewpass1"},
+            json={"token": access_token, "new_password": "Brandnewpass1"},
         )
         assert response.status_code == 400
         assert "Invalid or expired reset token" in response.json()["detail"]
@@ -447,7 +447,7 @@ class TestResetPassword:
 
         response = await client.post(
             "/auth/reset-password",
-            json={"token": expired_token, "new_password": "brandnewpass1"},
+            json={"token": expired_token, "new_password": "Brandnewpass1"},
         )
         assert response.status_code == 400
 
@@ -455,7 +455,7 @@ class TestResetPassword:
         """A malformed token is rejected (400)."""
         response = await client.post(
             "/auth/reset-password",
-            json={"token": "invalid.malformed.token", "new_password": "brandnewpass1"},
+            json={"token": "invalid.malformed.token", "new_password": "Brandnewpass1"},
         )
         assert response.status_code == 400
 
@@ -479,7 +479,7 @@ REGISTER_BODY = {
     "first_name": "John",
     "last_name": "Doe",
     "email": "newuser@example.com",
-    "plaintext_password": "securepassword123",
+    "plaintext_password": "Securepassword123",
 }
 
 
@@ -566,7 +566,7 @@ class TestAuthRateLimits:
         [
             ("/auth/refresh", {"refresh_token": "bad"}),
             ("/auth/forgot-password", {"email": "nobody@example.com"}),
-            ("/auth/reset-password", {"token": "bad", "new_password": "newpassword1"}),
+            ("/auth/reset-password", {"token": "bad", "new_password": "Newpassword1"}),
         ],
     )
     async def test_other_auth_endpoints_are_limited(self, client, path, body):
