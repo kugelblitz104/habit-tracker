@@ -28,7 +28,7 @@ developed together.
   encrypted at rest, task sync, and publish.
 - **Backup and import** — full-profile export/import as a single JSON document, plus a Loop
   Habit Tracker importer.
-- **Auth** — JWT access and refresh tokens, password reset by email (SMTP, provider-agnostic).
+- **Auth** — JWT access and refresh tokens, password reset by email (Resend).
 - **Readable URLs** — tasks, projects and habits each carry a server-assigned `slug` and a
   `GET /…/by-slug/{slug}` route.
 
@@ -44,7 +44,7 @@ developed together.
 | Auth | PyJWT, Passlib + bcrypt |
 | Encryption | `cryptography` (Fernet) for integration secrets |
 | Calendar | icalendar + recurring-ical-events |
-| Email | aiosmtplib |
+| Email | Resend HTTPS API |
 | Tests | pytest, pytest-asyncio, pytest-xdist, factory_boy |
 | Lint / format | basedpyright, ruff |
 | Package manager | uv (Python 3.11+) |
@@ -93,7 +93,7 @@ CORS_ORIGINS=http://localhost:5173,http://localhost:3000
 | `CLIENT_IP_HEADER` | empty | Header the auth rate limits read the client IP from, for a proxy that always overwrites it. On Railway set `X-Real-IP`. Never set it when clients can reach the API without that proxy |
 | `RATE_LIMIT_EXTRA` | `0` | Added to every limit in `rate_limits.toml`. The local compose file sets it high so the e2e suite, which registers an account per test, is not rate limited |
 | `SQLALCHEMY_ECHO` | `false` | Log emitted SQL |
-| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASSWORD` / `SMTP_FROM` | blank / `587` | Password-reset email delivery. With `SMTP_HOST` blank the reset link is logged instead of sent, so the flow works offline |
+| `RESEND_API_KEY` / `EMAIL_FROM` | blank | Password-reset email delivery. With `RESEND_API_KEY` blank the reset link is logged instead of sent, so the flow works offline |
 | `RESET_URL_BASE` | `http://localhost:3000/reset-password` | Front-end page the emailed reset link points at |
 | `INTEGRATION_ENCRYPTION_KEY` | derived from `SECRET_KEY` | Fernet key for encrypting integration PATs. Generate one with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. Rotating `SECRET_KEY` while this is blank invalidates stored PATs |
 
@@ -205,7 +205,7 @@ src/habit_tracker/
 │   ├── security.py         # Hashing and JWTs
 │   ├── crypto.py           # Fernet encryption for integration PATs
 │   ├── slugs.py            # Slug generation and lookup
-│   └── email.py            # SMTP delivery
+│   └── email.py            # Email delivery (Resend)
 ├── models/                 # Pydantic request/response models, one per entity
 ├── routers/                # auth, users, profiles, projects, tasks, time_entries,
 │                           # habits, trackers, countdowns, countdown_categories,
