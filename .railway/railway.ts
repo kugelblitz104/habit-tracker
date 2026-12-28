@@ -34,14 +34,11 @@ export default defineRailway((ctx) => {
       CLIENT_IP_HEADER: "X-Real-IP",
       CORS_ORIGINS: production ? `https://checkbox.up.railway.app,${frontEnd}` : frontEnd,
       DATABASE_URL: preserve(),
-      // Production only: without a key the API logs emails instead of sending them.
-      ...(production && {
-        EMAIL_FROM: "Habit Tracker <noreply@ergosphere.app>",
-        RESEND_API_KEY: preserve(),
-      }),
+      EMAIL_FROM: "Habit Tracker <noreply@ergosphere.app>",
       HOST: "0.0.0.0",
       REFRESH_TOKEN_EXPIRY_DAYS: "7",
       REGISTRATION_ENABLED: "false",
+      RESEND_API_KEY: preserve(),
       RESET_URL_BASE: `${frontEnd}/reset-password`,
       SECRET_KEY: preserve(),
       SQLALCHEMY_ECHO: "false",
