@@ -15,7 +15,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from habit_tracker.core import rate_limit
 from habit_tracker.core.clock import utc_now
 from habit_tracker.core.config import settings
-from habit_tracker.core.dependencies import get_current_user, get_db
+from habit_tracker.core.dependencies import (
+    get_current_user,
+    get_db,
+    oauth2_scheme,
+)
 from habit_tracker.core.email import send_password_reset_email
 from habit_tracker.core.security import (
     create_access_token,
@@ -23,8 +27,14 @@ from habit_tracker.core.security import (
     create_reset_token,
     decode_token,
     get_password_hash,
-    token_is_current,
     verify_password,
+)
+from habit_tracker.core.sessions import (
+    end_all_sessions,
+    end_session,
+    extend_session,
+    start_session,
+    token_is_active,
 )
 from habit_tracker.models.users import (
     ForgotPasswordRequest,
@@ -39,8 +49,8 @@ from habit_tracker.schemas.db_models import Profile, User
 router = APIRouter(prefix="/auth", tags=["authentication"])
 
 
-def _issue_tokens(user: User) -> dict:
-    claims = {"sub": str(user.id), "ver": user.token_version}
+def _issue_tokens(user: User, sid: str) -> dict:
+    claims = {"sub": str(user.id), "ver": user.token_version, "sid": sid}
     return {
         "access_token": create_access_token(data=claims),
         "refresh_token": create_refresh_token(data=claims),
@@ -99,11 +109,12 @@ async def register(user_data: UserCreate, db: Annotated[AsyncSession, Depends(ge
     # profile in the same transaction (mirrors the migration backfill)
     default_profile = Profile(user_id=new_user.id, name="Personal")
     db.add(default_profile)
+    sid = await start_session(db, new_user)
 
     await db.commit()
     await db.refresh(new_user)
 
-    return _issue_tokens(new_user)
+    return _issue_tokens(new_user, sid)
 
 
 @router.post(
@@ -148,7 +159,9 @@ async def login(
         )
 
     rate_limit.clear(account_key)
-    return _issue_tokens(user)
+    sid = await start_session(db, user)
+    await db.commit()
+    return _issue_tokens(user, sid)
 
 
 @router.post(
@@ -180,25 +193,40 @@ async def refresh_token(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid user"
         )
 
-    if not token_is_current(payload, user.token_version):
+    if not await token_is_active(db, payload, user):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token"
         )
 
-    return _issue_tokens(user)
+    sid = payload.get("sid")
+    if sid is None:
+        # Issued before sessions were stored, so it gets one now.
+        sid = await start_session(db, user)
+    elif not await extend_session(db, sid):
+        # Signed out since the check above.
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token"
+        )
+    await db.commit()
+    return _issue_tokens(user, sid)
 
 
 @router.post("/logout", response_model=MessageResponse)
 async def logout(
     current_user: Annotated[User, Depends(get_current_user)],
+    token: Annotated[str, Depends(oauth2_scheme)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
-    """Revoke every access and refresh token issued to the current user.
+    """Revoke the access and refresh tokens of the session that called this.
 
-    The token version is per user, so this ends the session on every device,
-    not only the one that called it.
+    Other devices stay signed in. Changing the password signs out all of them.
     """
-    current_user.token_version += 1
+    sid = (decode_token(token) or {}).get("sid")
+    if sid is None:
+        # Issued before sessions were stored, so it can only be revoked with the rest.
+        await end_all_sessions(db, current_user)
+    else:
+        await end_session(db, sid)
     await db.commit()
     return {"message": "Signed out."}
 
@@ -274,7 +302,7 @@ async def reset_password(
         )
 
     user.password_hash = get_password_hash(request.new_password)
-    user.token_version += 1
+    await end_all_sessions(db, user)
     user.updated_date = utc_now()
     await db.commit()
 

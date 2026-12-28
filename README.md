@@ -204,6 +204,7 @@ src/habit_tracker/
 │   ├── dependencies.py     # Auth and ownership helpers
 │   ├── http.py             # Shared response/error shapes
 │   ├── security.py         # Hashing and JWTs
+│   ├── sessions.py         # Signed-in sessions, one row per sign-in
 │   ├── crypto.py           # Fernet encryption for integration PATs
 │   ├── slugs.py            # Slug generation and lookup
 │   └── email.py            # Email delivery (Resend)
