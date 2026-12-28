@@ -13,7 +13,7 @@ export const partial = "backend";
 export default defineRailway((ctx) => {
   const production = ctx.isEnvironment("production");
   const frontEnd = production
-    ? "https://www.ergosphere.app"
+    ? "https://ergosphere.app"
     : "https://habit-tracker-front-end-staging.up.railway.app";
 
   const api = service("habit-tracker", {
@@ -32,7 +32,9 @@ export default defineRailway((ctx) => {
       ACCESS_TOKEN_EXPIRY_MINUTES: "30",
       ALGORITHM: "HS256",
       CLIENT_IP_HEADER: "X-Real-IP",
-      CORS_ORIGINS: production ? `https://checkbox.up.railway.app,${frontEnd}` : frontEnd,
+      CORS_ORIGINS: production
+        ? `https://checkbox.up.railway.app,${frontEnd},https://www.ergosphere.app`
+        : frontEnd,
       DATABASE_URL: preserve(),
       EMAIL_FROM: "Habit Tracker <noreply@ergosphere.app>",
       HOST: "0.0.0.0",
