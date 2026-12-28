@@ -32,9 +32,7 @@ export default defineRailway((ctx) => {
       ACCESS_TOKEN_EXPIRY_MINUTES: "30",
       ALGORITHM: "HS256",
       CLIENT_IP_HEADER: "X-Real-IP",
-      CORS_ORIGINS: production
-        ? `https://checkbox.up.railway.app,${frontEnd},https://www.ergosphere.app`
-        : frontEnd,
+      CORS_ORIGINS: production ? `https://checkbox.up.railway.app,${frontEnd}` : frontEnd,
       DATABASE_URL: preserve(),
       EMAIL_FROM: "Habit Tracker <noreply@ergosphere.app>",
       HOST: "0.0.0.0",
