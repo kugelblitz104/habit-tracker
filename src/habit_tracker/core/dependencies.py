@@ -9,9 +9,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped
 
-from habit_tracker.core.security import decode_token, token_is_current
+from habit_tracker.core.security import decode_token
+from habit_tracker.core.sessions import token_is_active
 from habit_tracker.database import SessionLocal
-from habit_tracker.schemas.db_models import Habit, Profile, RevokedSession, User
+from habit_tracker.schemas.db_models import Habit, Profile, User
 
 logger = logging.getLogger(__name__)
 
@@ -44,15 +45,6 @@ async def get_db():
 
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
-
-
-async def token_is_active(db: AsyncSession, payload: dict, user: User) -> bool:
-    """False once the token's session signed out, or the user's token version
-    moved on (a password change, which ends every session)."""
-    if not token_is_current(payload, user.token_version):
-        return False
-    sid = payload.get("sid")
-    return sid is None or await db.get(RevokedSession, sid) is None
 
 
 async def get_current_user(

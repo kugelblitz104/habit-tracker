@@ -3,12 +3,12 @@
 from datetime import UTC, datetime, timedelta
 
 import jwt
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from habit_tracker.core.clock import utc_now
 from habit_tracker.core.config import settings
 from habit_tracker.core.security import create_reset_token
-from habit_tracker.schemas.db_models import RevokedSession
+from habit_tracker.schemas.db_models import UserSession
 from tests.factories import UserFactory
 
 
@@ -39,6 +39,14 @@ def _legacy_token(user, token_type):
 
 async def _refresh(client, token):
     return await client.post("/auth/refresh", json={"refresh_token": token})
+
+
+async def _session_ids(db_session, user):
+    return set(
+        await db_session.scalars(
+            select(UserSession.id).where(UserSession.user_id == user.id)
+        )
+    )
 
 
 class TestLogout:
@@ -130,25 +138,76 @@ class TestLogout:
 
         assert (await _refresh(client, tokens["refresh_token"])).status_code == 401
 
-    async def test_logout_prunes_expired_sessions(self, client, db_session):
+    async def test_logout_deletes_only_its_session(self, client, db_session):
         user = UserFactory()
         await db_session.commit()
-        age = timedelta(days=settings.refresh_token_expiry_days)
-        for sid, revoked in (
-            ("expired", utc_now() - age - timedelta(hours=1)),
-            ("recent", utc_now() - age + timedelta(hours=1)),
-        ):
-            db_session.add(
-                RevokedSession(sid=sid, user_id=user.id, revoked_date=revoked)
-            )
-        await db_session.commit()
+        await _login(client, user)
         tokens = await _login(client, user)
+        assert len(await _session_ids(db_session, user)) == 2
 
         await client.post("/auth/logout", headers=_bearer(tokens["access_token"]))
 
-        sids = set(await db_session.scalars(select(RevokedSession.sid)))
-        assert "recent" in sids
+        assert len(await _session_ids(db_session, user)) == 1
+
+
+class TestSessions:
+    async def test_refresh_extends_the_session(self, client, db_session):
+        user = UserFactory()
+        await db_session.commit()
+        tokens = await _login(client, user)
+        soon = utc_now() + timedelta(hours=1)
+        await db_session.execute(
+            update(UserSession)
+            .where(UserSession.user_id == user.id)
+            .values(expires_date=soon)
+        )
+        await db_session.commit()
+
+        assert (await _refresh(client, tokens["refresh_token"])).status_code == 200
+
+        expiries = await db_session.scalars(
+            select(UserSession.expires_date).where(UserSession.user_id == user.id)
+        )
+        assert expiries.one() > soon
+
+    async def test_refresh_without_sid_starts_a_session(self, client, db_session):
+        user = UserFactory()
+        await db_session.commit()
+
+        rotated = await _refresh(client, _legacy_token(user, "refresh"))
+
+        assert rotated.status_code == 200
+        assert len(await _session_ids(db_session, user)) == 1
+
+    async def test_sign_in_deletes_expired_sessions(self, client, db_session):
+        user = UserFactory()
+        await db_session.commit()
+        for sid, expires in (
+            ("expired", utc_now() - timedelta(hours=1)),
+            ("active", utc_now() + timedelta(hours=1)),
+        ):
+            db_session.add(UserSession(id=sid, user_id=user.id, expires_date=expires))
+        await db_session.commit()
+
+        await _login(client, user)
+
+        sids = await _session_ids(db_session, user)
+        assert "active" in sids
         assert "expired" not in sids
+
+    async def test_password_change_deletes_every_session(self, client, db_session):
+        user = UserFactory()
+        await db_session.commit()
+        await _login(client, user)
+        tokens = await _login(client, user)
+
+        await client.patch(
+            f"/users/{user.id}",
+            json={"plaintext_password": "brandnewpassword1"},
+            headers=_bearer(tokens["access_token"]),
+        )
+
+        assert await _session_ids(db_session, user) == set()
 
 
 class TestVersionClaim:

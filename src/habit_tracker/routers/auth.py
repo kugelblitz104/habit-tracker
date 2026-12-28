@@ -1,6 +1,4 @@
-from datetime import timedelta
 from typing import Annotated
-from uuid import uuid4
 
 from fastapi import (
     APIRouter,
@@ -11,8 +9,7 @@ from fastapi import (
     status,
 )
 from fastapi.security import OAuth2PasswordRequestForm
-from sqlalchemy import delete, select
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from habit_tracker.core import rate_limit
@@ -22,7 +19,6 @@ from habit_tracker.core.dependencies import (
     get_current_user,
     get_db,
     oauth2_scheme,
-    token_is_active,
 )
 from habit_tracker.core.email import send_password_reset_email
 from habit_tracker.core.security import (
@@ -33,6 +29,13 @@ from habit_tracker.core.security import (
     get_password_hash,
     verify_password,
 )
+from habit_tracker.core.sessions import (
+    end_all_sessions,
+    end_session,
+    extend_session,
+    start_session,
+    token_is_active,
+)
 from habit_tracker.models.users import (
     ForgotPasswordRequest,
     MessageResponse,
@@ -41,18 +44,13 @@ from habit_tracker.models.users import (
     Token,
     UserCreate,
 )
-from habit_tracker.schemas.db_models import Profile, RevokedSession, User
+from habit_tracker.schemas.db_models import Profile, User
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
 
 
-def _issue_tokens(user: User, sid: str | None = None) -> dict:
-    """A token pair for `sid`, or for a new session when none is given."""
-    claims = {
-        "sub": str(user.id),
-        "ver": user.token_version,
-        "sid": sid or uuid4().hex,
-    }
+def _issue_tokens(user: User, sid: str) -> dict:
+    claims = {"sub": str(user.id), "ver": user.token_version, "sid": sid}
     return {
         "access_token": create_access_token(data=claims),
         "refresh_token": create_refresh_token(data=claims),
@@ -111,11 +109,12 @@ async def register(user_data: UserCreate, db: Annotated[AsyncSession, Depends(ge
     # profile in the same transaction (mirrors the migration backfill)
     default_profile = Profile(user_id=new_user.id, name="Personal")
     db.add(default_profile)
+    sid = await start_session(db, new_user)
 
     await db.commit()
     await db.refresh(new_user)
 
-    return _issue_tokens(new_user)
+    return _issue_tokens(new_user, sid)
 
 
 @router.post(
@@ -160,7 +159,9 @@ async def login(
         )
 
     rate_limit.clear(account_key)
-    return _issue_tokens(user)
+    sid = await start_session(db, user)
+    await db.commit()
+    return _issue_tokens(user, sid)
 
 
 @router.post(
@@ -197,7 +198,17 @@ async def refresh_token(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token"
         )
 
-    return _issue_tokens(user, sid=payload.get("sid"))
+    sid = payload.get("sid")
+    if sid is None:
+        # Issued before sessions were stored, so it gets one now.
+        sid = await start_session(db, user)
+    elif not await extend_session(db, sid):
+        # Signed out since the check above.
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token"
+        )
+    await db.commit()
+    return _issue_tokens(user, sid)
 
 
 @router.post("/logout", response_model=MessageResponse)
@@ -212,19 +223,10 @@ async def logout(
     """
     sid = (decode_token(token) or {}).get("sid")
     if sid is None:
-        # Issued before sessions had ids, so it can only be revoked with the rest.
-        current_user.token_version += 1
+        # Issued before sessions were stored, so it can only be revoked with the rest.
+        await end_all_sessions(db, current_user)
     else:
-        await db.execute(
-            insert(RevokedSession)
-            .values(sid=sid, user_id=current_user.id, revoked_date=utc_now())
-            .on_conflict_do_nothing()
-        )
-        # Every token of a session this old has expired on its own.
-        expired = utc_now() - timedelta(days=settings.refresh_token_expiry_days)
-        await db.execute(
-            delete(RevokedSession).where(RevokedSession.revoked_date < expired)
-        )
+        await end_session(db, sid)
     await db.commit()
     return {"message": "Signed out."}
 
@@ -300,7 +302,7 @@ async def reset_password(
         )
 
     user.password_hash = get_password_hash(request.new_password)
-    user.token_version += 1
+    await end_all_sessions(db, user)
     user.updated_date = utc_now()
     await db.commit()
 
