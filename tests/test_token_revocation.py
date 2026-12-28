@@ -1,11 +1,14 @@
-"""Token-version revocation: logout, password change and the `ver` claim."""
+"""Token revocation: logout, password change and the `sid` and `ver` claims."""
 
 from datetime import UTC, datetime, timedelta
 
 import jwt
+from sqlalchemy import select, update
 
+from habit_tracker.core.clock import utc_now
 from habit_tracker.core.config import settings
 from habit_tracker.core.security import create_reset_token
+from habit_tracker.schemas.db_models import UserSession
 from tests.factories import UserFactory
 
 
@@ -36,6 +39,14 @@ def _legacy_token(user, token_type):
 
 async def _refresh(client, token):
     return await client.post("/auth/refresh", json={"refresh_token": token})
+
+
+async def _session_ids(db_session, user):
+    return set(
+        await db_session.scalars(
+            select(UserSession.id).where(UserSession.user_id == user.id)
+        )
+    )
 
 
 class TestLogout:
@@ -87,6 +98,117 @@ class TestLogout:
             )
         ).status_code == 200
 
+    async def test_logout_leaves_other_devices_signed_in(self, client, db_session):
+        user = UserFactory()
+        await db_session.commit()
+        phone = await _login(client, user)
+        laptop = await _login(client, user)
+
+        await client.post("/auth/logout", headers=_bearer(laptop["access_token"]))
+
+        assert (
+            await client.get("/profiles/", headers=_bearer(phone["access_token"]))
+        ).status_code == 200
+        assert (await _refresh(client, phone["refresh_token"])).status_code == 200
+        assert (await _refresh(client, laptop["refresh_token"])).status_code == 401
+
+    async def test_logout_revokes_tokens_from_before_a_refresh(
+        self, client, db_session
+    ):
+        user = UserFactory()
+        await db_session.commit()
+        first = await _login(client, user)
+        rotated = (await _refresh(client, first["refresh_token"])).json()
+
+        await client.post("/auth/logout", headers=_bearer(rotated["access_token"]))
+
+        assert (await _refresh(client, first["refresh_token"])).status_code == 401
+        assert (await _refresh(client, rotated["refresh_token"])).status_code == 401
+
+    async def test_logout_with_a_token_without_sid_revokes_everything(
+        self, client, db_session
+    ):
+        user = UserFactory()
+        await db_session.commit()
+        tokens = await _login(client, user)
+
+        await client.post(
+            "/auth/logout", headers=_bearer(_legacy_token(user, "access"))
+        )
+
+        assert (await _refresh(client, tokens["refresh_token"])).status_code == 401
+
+    async def test_logout_deletes_only_its_session(self, client, db_session):
+        user = UserFactory()
+        await db_session.commit()
+        await _login(client, user)
+        tokens = await _login(client, user)
+        assert len(await _session_ids(db_session, user)) == 2
+
+        await client.post("/auth/logout", headers=_bearer(tokens["access_token"]))
+
+        assert len(await _session_ids(db_session, user)) == 1
+
+
+class TestSessions:
+    async def test_refresh_extends_the_session(self, client, db_session):
+        user = UserFactory()
+        await db_session.commit()
+        tokens = await _login(client, user)
+        soon = utc_now() + timedelta(hours=1)
+        await db_session.execute(
+            update(UserSession)
+            .where(UserSession.user_id == user.id)
+            .values(expires_date=soon)
+        )
+        await db_session.commit()
+
+        assert (await _refresh(client, tokens["refresh_token"])).status_code == 200
+
+        expiries = await db_session.scalars(
+            select(UserSession.expires_date).where(UserSession.user_id == user.id)
+        )
+        assert expiries.one() > soon
+
+    async def test_refresh_without_sid_starts_a_session(self, client, db_session):
+        user = UserFactory()
+        await db_session.commit()
+
+        rotated = await _refresh(client, _legacy_token(user, "refresh"))
+
+        assert rotated.status_code == 200
+        assert len(await _session_ids(db_session, user)) == 1
+
+    async def test_sign_in_deletes_expired_sessions(self, client, db_session):
+        user = UserFactory()
+        await db_session.commit()
+        for sid, expires in (
+            ("expired", utc_now() - timedelta(hours=1)),
+            ("active", utc_now() + timedelta(hours=1)),
+        ):
+            db_session.add(UserSession(id=sid, user_id=user.id, expires_date=expires))
+        await db_session.commit()
+
+        await _login(client, user)
+
+        sids = await _session_ids(db_session, user)
+        assert "active" in sids
+        assert "expired" not in sids
+
+    async def test_password_change_deletes_every_session(self, client, db_session):
+        user = UserFactory()
+        await db_session.commit()
+        await _login(client, user)
+        tokens = await _login(client, user)
+
+        await client.patch(
+            f"/users/{user.id}",
+            json={"plaintext_password": "brandnewpassword1"},
+            headers=_bearer(tokens["access_token"]),
+        )
+
+        assert await _session_ids(db_session, user) == set()
+
 
 class TestVersionClaim:
     async def test_token_without_ver_accepted_for_version_zero(
@@ -107,8 +229,8 @@ class TestVersionClaim:
     async def test_token_without_ver_rejected_after_bump(self, client, db_session):
         user = UserFactory()
         await db_session.commit()
-        tokens = await _login(client, user)
-        await client.post("/auth/logout", headers=_bearer(tokens["access_token"]))
+        user.token_version += 1
+        await db_session.commit()
 
         assert (
             await client.get(

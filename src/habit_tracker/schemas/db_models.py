@@ -49,6 +49,21 @@ class User(Base):
     )
 
 
+class UserSession(Base):
+    """One sign-in on one device. `/auth/logout` deletes it."""
+
+    __tablename__ = "user_session"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    created_date: Mapped[datetime] = mapped_column(
+        DateTime, default=utc_now, nullable=False
+    )
+    expires_date: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
 class Profile(Base):
     __tablename__ = "profile"
 

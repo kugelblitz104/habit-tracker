@@ -21,7 +21,6 @@ dependencies = [
     "httpx>=0.28.1",
     "icalendar>=7.2.0",
     "recurring-ical-events>=3.8.2",
-    "aiosmtplib>=5.1.2",
     "cryptography>=49.0.0",
     "http-ece>=1.2.1",
     "py-vapid>=1.9.6",
@@ -49,6 +48,8 @@ dev = [
 [tool.ruff]
 line-length = 88
 src = ["src", "tests"]
+# Migrations that have run stay exactly as they were written.
+extend-exclude = ["alembic"]
 
 [tool.ruff.lint]
 ignore = [

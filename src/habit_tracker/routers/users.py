@@ -12,6 +12,7 @@ from habit_tracker.core.dependencies import (
 )
 from habit_tracker.core.route_helpers import paged
 from habit_tracker.core.security import get_password_hash
+from habit_tracker.core.sessions import end_all_sessions
 from habit_tracker.models import (
     UserCreate,
     UserList,
@@ -121,7 +122,7 @@ async def update_user(
         )
     user_data = user_update.model_dump()
     user_data["password_hash"] = get_password_hash(user_data.pop("plaintext_password"))
-    db_user.token_version += 1
+    await end_all_sessions(db, db_user)
     for key, value in user_data.items():
         setattr(db_user, key, value)
     await db.commit()
@@ -162,7 +163,7 @@ async def patch_user(
         user_data["password_hash"] = get_password_hash(
             user_data.pop("plaintext_password")
         )
-        db_user.token_version += 1
+        await end_all_sessions(db, db_user)
     for key, value in user_data.items():
         setattr(db_user, key, value)
     await db.commit()
