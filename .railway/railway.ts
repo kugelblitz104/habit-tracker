@@ -13,7 +13,7 @@ export const partial = "backend";
 export default defineRailway((ctx) => {
   const production = ctx.isEnvironment("production");
   const frontEnd = production
-    ? "https://www.ergosphere.app"
+    ? "https://ergosphere.app"
     : "https://habit-tracker-front-end-staging.up.railway.app";
 
   const api = service("habit-tracker", {
