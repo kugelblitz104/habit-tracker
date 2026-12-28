@@ -305,3 +305,6 @@ CLAUDE.local.md
 /ROADMAP.md
 /ROADMAP-DONE.md
 /.scratch/roadmap/
+
+# Railway SDK, installed in .railway
+node_modules/
