@@ -27,7 +27,7 @@ export default defineRailway((ctx) => {
     healthcheckTimeout: 300,
     replicas: { "us-east4-eqdc4a": 1 },
     deploy: { restartPolicyMaxRetries: 3 },
-    domains: production ? ["api.checkbox.top"] : [],
+    domains: [],
     env: {
       ACCESS_TOKEN_EXPIRY_MINUTES: "30",
       ALGORITHM: "HS256",
