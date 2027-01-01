@@ -3,13 +3,16 @@
 from datetime import UTC, datetime, timedelta
 
 import jwt
+import pytest
 
 from habit_tracker.core.config import settings
 from habit_tracker.core.security import (
+    _password_bytes,
     create_access_token,
     create_refresh_token,
     decode_token,
     get_password_hash,
+    pwd_context,
     verify_password,
 )
 
@@ -59,6 +62,34 @@ class TestPasswordHashing:
 
         assert verify_password(password, hashed) is True
         assert verify_password("notempty", hashed) is False
+
+    @pytest.mark.parametrize(
+        ("password", "hashed"),
+        [
+            (
+                "password123",
+                "$2b$12$2E5rKp5RZb9P37bW.am5iOH.ZdLKBhvo3IIe3tDageq4oT.ahFhmG",
+            ),
+            # 100 bytes, over bcrypt's 72-byte limit.
+            (
+                "x" * 100,
+                "$2b$12$DG/xLtTZuZ6.V1tVi7xDXO/G2p7QxsNdpRqO/uMZn2AZRm7c66jwm",
+            ),
+        ],
+    )
+    def test_verifies_hashes_made_by_bcrypt_4(self, password, hashed):
+        """Accounts created before the bcrypt 5 upgrade can still sign in."""
+        assert verify_password(password, hashed) is True
+        assert verify_password("wrong", hashed) is False
+
+    def test_password_over_72_bytes_round_trips(self):
+        """72 bytes ends inside a character here."""
+        password = "x" + "é" * 50
+
+        # Production's bcrypt: the suite's md5_crypt has no such limit.
+        hashed = pwd_context.handler("bcrypt").hash(_password_bytes(password))
+
+        assert verify_password(password, hashed) is True
 
 
 class TestAccessTokenCreation:
