@@ -10,7 +10,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.middleware.cors import CORSMiddleware
 
-from habit_tracker.connector import oauth, server
+from habit_tracker.connector import oauth
+from habit_tracker.connector.server import Connector
 from habit_tracker.core.config import settings
 from habit_tracker.core.dependencies import get_db
 from habit_tracker.database import SessionLocal
@@ -45,7 +46,7 @@ CORS_ORIGINS = [o.strip() for o in settings.cors_origins.split(",") if o.strip()
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-connector = server.build_server()
+connector = Connector()
 
 
 @asynccontextmanager
@@ -62,7 +63,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         )
     if web_push.is_configured():
         scheduler = asyncio.create_task(notifications.run(SessionLocal, web_push.send))
-    async with connector.session_manager.run():
+    async with connector.run():
         yield
     if scheduler:
         scheduler.cancel()
@@ -106,7 +107,7 @@ app.include_router(backup.router)
 app.include_router(journal.router)
 app.include_router(push.router)
 app.include_router(connected_apps.router)
-app.router.routes.extend([*oauth.oauth_routes(), *server.connector_routes(connector)])
+app.router.routes.extend([*oauth.oauth_routes(), *connector.routes()])
 
 
 # Kept out of /openapi.json: the front-end generates its client from the schema,

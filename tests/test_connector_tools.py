@@ -8,7 +8,8 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 from starlette.applications import Starlette
 
-from habit_tracker.connector import server, tools
+from habit_tracker.connector import tools
+from habit_tracker.connector.server import Connector
 from habit_tracker.constants import TaskPriority, TaskStatus
 from habit_tracker.schemas.db_models import AppConnection, Task
 from tests.factories import (
@@ -27,10 +28,10 @@ HEADERS = {"Accept": "application/json, text/event-stream"}
 
 @asynccontextmanager
 async def _mcp_client():
-    connector = server.build_server()
-    app = Starlette(routes=server.connector_routes(connector))
+    connector = Connector()
+    app = Starlette(routes=connector.routes())
     async with (
-        connector.session_manager.run(),
+        connector.run(),
         AsyncClient(
             transport=ASGITransport(app=app), base_url="http://test", headers=HEADERS
         ) as client,
