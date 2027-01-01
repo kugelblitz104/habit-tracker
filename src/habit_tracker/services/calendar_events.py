@@ -206,11 +206,12 @@ async def refresh_connection(
         # ICS URL can fail in ways specific to the fetcher implementation
         # (network, timeout, TLS, ...); any failure degrades to a recorded
         # last_error with the stale cache kept, never an unhandled 500.
+        # Neither the URL nor the exception's text, which can quote it, is
+        # logged: whoever has a feed's URL can read the calendar.
         logger.warning(
-            "ICS fetch failed for connection %s (%s): %s",
+            "ICS fetch failed for connection %s: %s",
             connection.id,
-            connection.url,
-            exc,
+            type(exc).__name__,
         )
         return _record_failure(connection, now, f"fetch failed ({type(exc).__name__})")
 

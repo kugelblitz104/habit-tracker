@@ -3,9 +3,11 @@
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+import httpx
 from sqlalchemy import select
 
 from habit_tracker.schemas.db_models import CalendarConnection
+from habit_tracker.services.calendar_events import fetch_ics, refresh_connection
 from tests.factories import (
     CalendarConnectionFactory,
     ProfileFactory,
@@ -1274,3 +1276,32 @@ class TestCalendarEvents:
         assert titles == ["All day thing", "Weekly standup", "Timed meeting"]
         assert "Tomorrow only" not in titles
         assert all(e["event_date"] == TARGET_DATE.isoformat() for e in data["events"])
+
+
+class TestCalendarLogs:
+    """A feed's URL is a secret, so it must stay out of the server's logs."""
+
+    async def test_fetching_does_not_log_the_url(self, caplog, monkeypatch):
+        url = "https://calendar.example.com/feed.ics?key=hunter2"
+        transport = httpx.MockTransport(lambda _: httpx.Response(200, text=CANNED_ICS))
+        client_class = httpx.AsyncClient
+        monkeypatch.setattr(
+            httpx, "AsyncClient", lambda **kw: client_class(transport=transport, **kw)
+        )
+
+        status_code, _, _ = await fetch_ics(url, None)
+
+        assert status_code == 200
+        assert "hunter2" not in caplog.text
+
+    async def test_failed_fetch_does_not_log_the_url(self, caplog, db_session):
+        connection = CalendarConnectionFactory(
+            url="https://calendar.example.com/feed.ics?key=hunter2"
+        )
+        fetcher = FakeFetcher(exc=RuntimeError(f"cannot reach {connection.url}"))
+
+        error = await refresh_connection(connection, fetcher)
+
+        assert error == "fetch failed (RuntimeError)"
+        assert f"connection {connection.id}" in caplog.text
+        assert "hunter2" not in caplog.text
