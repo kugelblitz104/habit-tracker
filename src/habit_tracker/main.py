@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.middleware.cors import CORSMiddleware
 
 from habit_tracker.connector import oauth
+from habit_tracker.connector.server import Connector
 from habit_tracker.core.config import settings
 from habit_tracker.core.dependencies import get_db
 from habit_tracker.database import SessionLocal
@@ -45,10 +46,13 @@ CORS_ORIGINS = [o.strip() for o in settings.cors_origins.split(",") if o.strip()
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+connector = Connector()
+
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-    """Run the reminder loop for the life of the process, when VAPID is configured.
+    """Run the connector, and the reminder loop when VAPID is configured, for the
+    life of the process.
 
     httpx's ASGITransport does not run lifespan, so tests never start it.
     """
@@ -59,7 +63,8 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         )
     if web_push.is_configured():
         scheduler = asyncio.create_task(notifications.run(SessionLocal, web_push.send))
-    yield
+    async with connector.run():
+        yield
     if scheduler:
         scheduler.cancel()
         with suppress(asyncio.CancelledError):
@@ -102,7 +107,7 @@ app.include_router(backup.router)
 app.include_router(journal.router)
 app.include_router(push.router)
 app.include_router(connected_apps.router)
-app.router.routes.extend(oauth.oauth_routes())
+app.router.routes.extend([*oauth.oauth_routes(), *connector.routes()])
 
 
 # Kept out of /openapi.json: the front-end generates its client from the schema,

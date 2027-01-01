@@ -330,6 +330,10 @@ class ConnectedAppProvider(
             profile_ids=connection.profile_ids,
         )
 
+    async def verify_token(self, token: str) -> ConnectorToken | None:
+        """What the MCP server calls for each request to `/mcp`."""
+        return await self.load_access_token(token)
+
     async def revoke_token(self, token: ConnectorToken | ConnectorRefreshToken) -> None:
         if isinstance(token, ConnectorRefreshToken):
             connection_id = token.connection_id

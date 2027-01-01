@@ -34,8 +34,9 @@ developed together.
   Habit Tracker importer.
 - **Auth** — JWT access and refresh tokens, password reset by email (Resend). New passwords need 8
   characters, an uppercase letter, a lowercase letter and a number, and at most 72 bytes (bcrypt's limit).
-- **Connected apps** — OAuth sign-in for apps such as Claude. The user approves each app in the web
-  app and picks the profiles it may use. Apps get their own tokens, which the rest of the API rejects.
+- **Connected apps** — an MCP server at `/mcp` lets Claude read and change tasks, and read calendar
+  events. The user approves each app in the web app, over OAuth, and picks the profiles it may use.
+  Apps get their own tokens, which the rest of the API rejects.
 - **Readable URLs** — tasks, projects and habits each carry a server-assigned `slug` and a
   `GET /…/by-slug/{slug}` route.
 
@@ -220,7 +221,7 @@ src/habit_tracker/
 │   ├── crypto.py           # Fernet encryption for integration PATs
 │   ├── slugs.py            # Slug generation and lookup
 │   └── email.py            # Email delivery (Resend)
-├── connector/              # Connected apps: OAuth storage behind the MCP SDK's routes
+├── connector/              # Connected apps: the MCP server, its tools and the OAuth storage
 ├── models/                 # Pydantic request/response models, one per entity
 ├── routers/                # One per resource; habits are split across habits,
 │                           # habit_detail, habit_reads and habit_profile_reads
@@ -277,8 +278,9 @@ and the same shape under `/countdown-categories/`
 
 **Connected apps** — `GET /connected-apps/`, `DELETE /connected-apps/{connection_id}`,
 `GET /connected-apps/requests/{request_id}`, `POST /connected-apps/requests/{request_id}/{approve,deny}`,
-plus `/register`, `/authorize`, `/token`, `/revoke` and `/.well-known/oauth-authorization-server`
-for the apps themselves (not in the OpenAPI schema)
+plus, for the apps themselves and not in the OpenAPI schema, `/mcp`, `/register`, `/authorize`,
+`/token`, `/revoke` and the metadata under `/.well-known/`. To connect Claude, add
+`<API address>/mcp` as a custom connector
 
 **Integrations** — `GET|POST /integrations/`, `GET|PATCH|DELETE /integrations/{connection_id}`,
 `POST /integrations/{connection_id}/{sync,publish}`
