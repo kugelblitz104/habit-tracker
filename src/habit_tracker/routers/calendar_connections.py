@@ -1,4 +1,4 @@
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, status
@@ -22,14 +22,12 @@ from habit_tracker.models import (
     CalendarConnectionRead,
     CalendarConnectionUpdate,
     CalendarEventList,
-    CalendarEventRead,
 )
 from habit_tracker.schemas.db_models import CalendarConnection, User
 from habit_tracker.services.calendar_events import (
     IcsFetcher,
     get_ics_fetcher,
-    parse_events,
-    refresh_connection,
+    load_events,
 )
 
 router = APIRouter(
@@ -185,47 +183,7 @@ async def list_calendar_events(
         # otherwise fall back to server-local today
         target_date = datetime.now(zone).date() if zone else date.today()
 
-    result = await db.execute(
-        select(CalendarConnection)
-        .filter(
-            CalendarConnection.profile_id == profile_id,
-            CalendarConnection.enabled.is_(True),
-        )
-        .order_by(CalendarConnection.created_date)
-    )
-    connections = result.scalars().all()
-
-    events: list[CalendarEventRead] = []
-    errors: list[str] = []
-    for connection in connections:
-        fetch_error = await refresh_connection(connection, fetcher)
-        if fetch_error:
-            errors.append(f"{connection.name}: {fetch_error}")
-
-        if connection.cached_ics is None:
-            continue
-        try:
-            # One fetch/cache refresh per connection above; expanding the
-            # window is parse-only and cheap
-            for day_offset in range(days):
-                events.extend(
-                    parse_events(
-                        connection.cached_ics,
-                        connection,
-                        target_date + timedelta(days=day_offset),
-                        tz=zone,
-                    )
-                )
-        except ValueError as exc:
-            errors.append(f"{connection.name}: {exc}")
-
-    # Persist whatever cache-column updates refresh_connection made
-    await db.commit()
-
-    # By day, then all-day events first, then timed events by start;
-    # timestamp() keeps naive and timezone-aware starts comparable
-    events.sort(key=lambda e: (e.event_date, not e.all_day, e.start.timestamp()))
-
+    events, errors = await load_events(db, profile_id, target_date, days, zone, fetcher)
     return CalendarEventList(events=events, date=target_date, errors=errors)
 
 

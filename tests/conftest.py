@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import (
 )
 from sqlalchemy.schema import CreateSchema
 
-from habit_tracker.connector import oauth
+from habit_tracker.connector import oauth, tools
 from habit_tracker.core import rate_limit
 from habit_tracker.core.config import settings
 from habit_tracker.core.dependencies import get_db
@@ -199,8 +199,9 @@ async def client(db_session: AsyncSession) -> AsyncIterator[AsyncClient]:
 def connector_db(db_session: AsyncSession, monkeypatch) -> AsyncSession:
     """Run the connected-app code, which opens its own sessions, inside the
     test's transaction."""
-    connection = db_session.bind
-    monkeypatch.setattr(oauth, "SessionLocal", _savepoint_sessionmaker(connection))
+    sessionmaker = _savepoint_sessionmaker(db_session.bind)
+    monkeypatch.setattr(oauth, "SessionLocal", sessionmaker)
+    monkeypatch.setattr(tools, "SessionLocal", sessionmaker)
     return db_session
 
 

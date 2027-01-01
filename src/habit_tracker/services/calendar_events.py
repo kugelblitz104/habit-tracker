@@ -9,6 +9,7 @@ module provides:
 - ``parse_events``: pure ICS -> CalendarEventRead parsing for a single day,
   with recurrence expansion.
 - ``cache_is_fresh`` / ``refresh_connection``: the cache refresh policy.
+- ``load_events``: all of the above for a profile's enabled calendars.
 """
 
 import logging
@@ -18,6 +19,8 @@ from datetime import date, datetime, time, timedelta, tzinfo
 import httpx
 import icalendar
 import recurring_ical_events
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from habit_tracker.core.clock import utc_now
 from habit_tracker.models.calendar_connections import CalendarEventRead
@@ -238,3 +241,58 @@ async def refresh_connection(
         return None
 
     return _record_failure(connection, now, f"HTTP {status_code}")
+
+
+async def load_events(
+    db: AsyncSession,
+    profile_id: int,
+    first_day: date,
+    days: int,
+    zone: tzinfo | None,
+    fetcher: IcsFetcher,
+) -> tuple[list[CalendarEventRead], list[str]]:
+    """The events of a profile's enabled calendars for ``days`` days from
+    ``first_day``, and an error string for each feed that failed.
+
+    Refreshes stale feeds first and commits their caches. An event that spans
+    several days is listed once per day. Ordered by day, then all-day events
+    first, then by start. The caller has already authorised ``profile_id``.
+    """
+    connections = await db.scalars(
+        select(CalendarConnection)
+        .where(
+            CalendarConnection.profile_id == profile_id,
+            CalendarConnection.enabled.is_(True),
+        )
+        .order_by(CalendarConnection.created_date)
+    )
+
+    events: list[CalendarEventRead] = []
+    errors: list[str] = []
+    for connection in connections.all():
+        fetch_error = await refresh_connection(connection, fetcher)
+        if fetch_error:
+            errors.append(f"{connection.name}: {fetch_error}")
+
+        if connection.cached_ics is None:
+            continue
+        try:
+            # One fetch/cache refresh per connection above; expanding the
+            # window is parse-only and cheap
+            for day_offset in range(days):
+                events.extend(
+                    parse_events(
+                        connection.cached_ics,
+                        connection,
+                        first_day + timedelta(days=day_offset),
+                        tz=zone,
+                    )
+                )
+        except ValueError as exc:
+            errors.append(f"{connection.name}: {exc}")
+
+    # Persist whatever cache-column updates refresh_connection made
+    await db.commit()
+
+    events.sort(key=lambda e: (e.event_date, *_sort_key(e)))
+    return events, errors
