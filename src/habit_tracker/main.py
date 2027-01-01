@@ -1,11 +1,9 @@
 import asyncio
 import logging
-import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from typing import Annotated
 
-from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, status
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -38,14 +36,9 @@ from habit_tracker.routers import (
 )
 from habit_tracker.services import notifications, web_push
 
-load_dotenv()
-
-# Explicit allowed origins (e.g. the deployed frontend) come from the env var.
-# Filter out empty strings so an unset/blank CORS_ORIGINS doesn't become [""],
+# Empty strings are filtered out so a blank CORS_ORIGINS doesn't become [""],
 # which matches no origin and silently blocks every browser request.
-CORS_ORIGINS = [
-    o.strip() for o in os.getenv("CORS_ORIGINS", "").split(",") if o.strip()
-]
+CORS_ORIGINS = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
