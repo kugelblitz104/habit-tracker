@@ -34,6 +34,8 @@ developed together.
   Habit Tracker importer.
 - **Auth** — JWT access and refresh tokens, password reset by email (Resend). New passwords need 8
   characters, an uppercase letter, a lowercase letter and a number, and at most 72 bytes (bcrypt's limit).
+- **Connected apps** — OAuth sign-in for apps such as Claude. The user approves each app in the web
+  app and picks the profiles it may use. Apps get their own tokens, which the rest of the API rejects.
 - **Readable URLs** — tasks, projects and habits each carry a server-assigned `slug` and a
   `GET /…/by-slug/{slug}` route.
 
@@ -101,6 +103,7 @@ CORS_ORIGINS=http://localhost:5173,http://localhost:3000
 | `SQLALCHEMY_ECHO` | `false` | Log emitted SQL |
 | `RESEND_API_KEY` / `EMAIL_FROM` | blank | Password-reset email delivery. With `RESEND_API_KEY` blank the reset link is logged instead of sent, so the flow works offline |
 | `RESET_URL_BASE` | `http://localhost:3000/reset-password` | Front-end page the emailed reset link points at |
+| `API_URL` | Railway's domain, else `http://localhost:8080` | This API's public address, which connected apps sign in to. Changing it means connecting every app again. The approval page is on the same site as `RESET_URL_BASE` |
 | `INTEGRATION_ENCRYPTION_KEY` | derived from `SECRET_KEY` | Fernet key for encrypting integration PATs. Generate one with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`. Rotating `SECRET_KEY` while this is blank invalidates stored PATs |
 | `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` | blank | Web Push reminders. Both are needed; with either blank the scheduler does not start and the front end hides the feature. `.env.example` has the command that generates a key. Changing the key unsubscribes every device |
 
@@ -217,6 +220,7 @@ src/habit_tracker/
 │   ├── crypto.py           # Fernet encryption for integration PATs
 │   ├── slugs.py            # Slug generation and lookup
 │   └── email.py            # Email delivery (Resend)
+├── connector/              # Connected apps: OAuth storage behind the MCP SDK's routes
 ├── models/                 # Pydantic request/response models, one per entity
 ├── routers/                # One per resource; habits are split across habits,
 │                           # habit_detail, habit_reads and habit_profile_reads
@@ -270,6 +274,11 @@ and the same shape under `/countdown-categories/`
 
 **Calendar** — `GET|POST /calendar-connections/`, `GET /calendar-connections/events`,
 `GET|PATCH|DELETE /calendar-connections/{connection_id}`
+
+**Connected apps** — `GET /connected-apps/`, `DELETE /connected-apps/{connection_id}`,
+`GET /connected-apps/requests/{request_id}`, `POST /connected-apps/requests/{request_id}/{approve,deny}`,
+plus `/register`, `/authorize`, `/token`, `/revoke` and `/.well-known/oauth-authorization-server`
+for the apps themselves (not in the OpenAPI schema)
 
 **Integrations** — `GET|POST /integrations/`, `GET|PATCH|DELETE /integrations/{connection_id}`,
 `POST /integrations/{connection_id}/{sync,publish}`

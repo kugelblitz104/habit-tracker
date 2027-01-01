@@ -6372,10 +6372,301 @@
           }
         ]
       }
+    },
+    "/connected-apps/": {
+      "get": {
+        "tags": [
+          "connected-apps"
+        ],
+        "summary": "List connected apps",
+        "description": "List the apps the current user has connected, newest first.",
+        "operationId": "list_connected_apps_connected_apps__get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectedAppList"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found"
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
+    "/connected-apps/{connection_id}": {
+      "delete": {
+        "tags": [
+          "connected-apps"
+        ],
+        "summary": "Disconnect an app",
+        "description": "Disconnect an app. Its tokens stop working immediately.",
+        "operationId": "disconnect_app_connected_apps__connection_id__delete",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "connection_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Connection Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/connected-apps/requests/{request_id}": {
+      "get": {
+        "tags": [
+          "connected-apps"
+        ],
+        "summary": "Get an app's request to connect",
+        "description": "Describe an app that is waiting for approval, for the approval page.",
+        "operationId": "read_app_request_connected_apps_requests__request_id__get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Request Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppRequestRead"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/connected-apps/requests/{request_id}/approve": {
+      "post": {
+        "tags": [
+          "connected-apps"
+        ],
+        "summary": "Approve an app",
+        "description": "Let the app use the tasks and calendar of the given profiles. The browser\nmust then go to **redirect_url**, which finishes connecting.\n\n- **profile_ids**: The current user's profiles that the app may use",
+        "operationId": "approve_app_request_connected_apps_requests__request_id__approve_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Request Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppRequestApproval"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppRequestAnswer"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/connected-apps/requests/{request_id}/deny": {
+      "post": {
+        "tags": [
+          "connected-apps"
+        ],
+        "summary": "Decline an app",
+        "description": "Decline the app. The browser must then go to **redirect_url**, which tells\nthe app.",
+        "operationId": "deny_app_request_connected_apps_requests__request_id__deny_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Request Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppRequestAnswer"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "AppRequestAnswer": {
+        "properties": {
+          "redirect_url": {
+            "type": "string",
+            "title": "Redirect Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "redirect_url"
+        ],
+        "title": "AppRequestAnswer"
+      },
+      "AppRequestApproval": {
+        "properties": {
+          "profile_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Profile Ids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "profile_ids"
+        ],
+        "title": "AppRequestApproval"
+      },
+      "AppRequestRead": {
+        "properties": {
+          "app_name": {
+            "type": "string",
+            "title": "App Name"
+          },
+          "redirect_host": {
+            "type": "string",
+            "title": "Redirect Host"
+          },
+          "expires_date": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "app_name",
+          "redirect_host",
+          "expires_date"
+        ],
+        "title": "AppRequestRead"
+      },
       "Body_import_from_loop_habit_tracker_import_loop_habit_tracker_post": {
         "properties": {
           "file": {
@@ -6856,6 +7147,52 @@
           "start"
         ],
         "title": "CalendarEventRead"
+      },
+      "ConnectedAppList": {
+        "properties": {
+          "connected_apps": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectedAppRead"
+            },
+            "type": "array",
+            "title": "Connected Apps",
+            "default": []
+          }
+        },
+        "type": "object",
+        "title": "ConnectedAppList"
+      },
+      "ConnectedAppRead": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "app_name": {
+            "type": "string",
+            "title": "App Name"
+          },
+          "profile_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Profile Ids"
+          },
+          "created_date": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "app_name",
+          "profile_ids",
+          "created_date"
+        ],
+        "title": "ConnectedAppRead"
       },
       "CountdownBackup": {
         "properties": {

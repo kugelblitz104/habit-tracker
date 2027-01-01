@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from habit_tracker.core.clock import utc_now
 from habit_tracker.core.config import settings
 from habit_tracker.core.security import token_is_current
-from habit_tracker.schemas.db_models import User, UserSession
+from habit_tracker.schemas.db_models import AppConnection, AppRequest, User, UserSession
 
 
 def _expiry() -> datetime:
@@ -43,10 +43,11 @@ async def end_session(db: AsyncSession, sid: str) -> None:
 
 
 async def end_all_sessions(db: AsyncSession, user: User) -> None:
-    """Sign the user out everywhere. The version bump covers tokens issued
+    """Sign the user out everywhere and disconnect every app. The version bump covers tokens issued
     before sessions were stored, which have no `sid`."""
     user.token_version += 1
-    await db.execute(delete(UserSession).where(UserSession.user_id == user.id))
+    for model in (UserSession, AppConnection, AppRequest):
+        await db.execute(delete(model).where(model.user_id == user.id))
 
 
 async def token_is_active(db: AsyncSession, payload: dict, user: User) -> bool:

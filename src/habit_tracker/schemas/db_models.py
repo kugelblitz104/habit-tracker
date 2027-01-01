@@ -64,6 +64,84 @@ class UserSession(Base):
     expires_date: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
 
+class OAuthClient(Base):
+    """An app that registered itself to connect, such as Claude. Registering
+    gives it no access; that takes an `AppConnection`."""
+
+    __tablename__ = "oauth_client"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    # Chosen by the app, so not proof of who it is.
+    name: Mapped[str] = mapped_column(String, nullable=False)
+    # Its registration as JSON, encrypted because it can hold a client secret.
+    registration: Mapped[str] = mapped_column(Text, nullable=False)
+    last_used_date: Mapped[datetime] = mapped_column(
+        DateTime, default=utc_now, nullable=False
+    )
+
+
+class AppRequest(Base):
+    """An app waiting for a user to approve it. Once approved, it holds the hash
+    of the code that the app exchanges for tokens, which deletes the row."""
+
+    __tablename__ = "app_request"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    client_id: Mapped[str] = mapped_column(
+        String,
+        ForeignKey("oauth_client.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    redirect_uri: Mapped[str] = mapped_column(String, nullable=False)
+    redirect_uri_explicit: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    state: Mapped[str | None] = mapped_column(String, nullable=True)
+    code_challenge: Mapped[str] = mapped_column(String, nullable=False)
+    expires_date: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    # Set on approval.
+    user_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("user.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    profile_ids: Mapped[list[int]] = mapped_column(
+        ARRAY(Integer), default=list, nullable=False
+    )
+    code_hash: Mapped[str | None] = mapped_column(String, unique=True, nullable=True)
+
+    client: Mapped["OAuthClient"] = relationship(
+        "OAuthClient", lazy="joined", innerjoin=True
+    )
+
+
+class AppConnection(Base):
+    """An app the user connected, limited to the profiles they picked. Its tokens
+    carry the row's id, so deleting the row revokes them."""
+
+    __tablename__ = "app_connection"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    client_id: Mapped[str] = mapped_column(
+        String,
+        ForeignKey("oauth_client.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    profile_ids: Mapped[list[int]] = mapped_column(ARRAY(Integer), nullable=False)
+    refresh_hash: Mapped[str] = mapped_column(String, nullable=False)
+    previous_refresh_hash: Mapped[str | None] = mapped_column(String, nullable=True)
+    refreshed_date: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    expires_date: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    created_date: Mapped[datetime] = mapped_column(
+        DateTime, default=utc_now, nullable=False
+    )
+
+    client: Mapped["OAuthClient"] = relationship(
+        "OAuthClient", lazy="joined", innerjoin=True
+    )
+
+
 class Profile(Base):
     __tablename__ = "profile"
 
