@@ -245,7 +245,7 @@ class TestUpdateUserPut:
                 "first_name": "Updated",
                 "last_name": "User",
                 "email": "updated@example.com",
-                "plaintext_password": "newpassword123",
+                "plaintext_password": "Newpassword123",
             },
         )
         assert response.status_code == 200
@@ -272,7 +272,7 @@ class TestUpdateUserPut:
                 "first_name": "Hacked",
                 "last_name": "User",
                 "email": "hacked@example.com",
-                "plaintext_password": "hackedpassword123",
+                "plaintext_password": "Hackedpassword123",
             },
         )
         assert response.status_code == 403
@@ -293,7 +293,7 @@ class TestUpdateUserPut:
                 "first_name": "Admin",
                 "last_name": "Updated",
                 "email": "adminupdated@example.com",
-                "plaintext_password": "adminnewpass",
+                "plaintext_password": "Adminnewpass1",
             },
         )
         assert response.status_code == 200
@@ -320,7 +320,7 @@ class TestUpdateUserPut:
                 "first_name": "New",
                 "last_name": "Name",
                 "email": "new@example.com",
-                "plaintext_password": "newpassword456",
+                "plaintext_password": "Newpassword456",
             },
         )
         assert response.status_code == 200
@@ -345,7 +345,7 @@ class TestUpdateUserPut:
                 "first_name": "Non",
                 "last_name": "Existent",
                 "email": "nonexistent@example.com",
-                "plaintext_password": "password123",
+                "plaintext_password": "Password123",
             },
         )
         assert response.status_code == 404
@@ -358,7 +358,7 @@ class TestUpdateUserPut:
         # Login
         await login_as(user)
 
-        new_password = "updatedpassword789"
+        new_password = "Updatedpassword789"
         response = await client.put(
             f"/users/{user.id}",
             json={
@@ -493,7 +493,7 @@ class TestUpdateUserPatch:
         # Login
         await login_as(user)
 
-        new_password = "newpatchpassword789"
+        new_password = "Newpatchpassword789"
         response = await client.patch(
             f"/users/{user.id}",
             json={"plaintext_password": new_password},

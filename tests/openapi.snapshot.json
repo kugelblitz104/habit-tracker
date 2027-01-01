@@ -10727,7 +10727,6 @@
           },
           "new_password": {
             "type": "string",
-            "minLength": 8,
             "title": "New Password"
           }
         },

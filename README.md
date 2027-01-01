@@ -32,7 +32,8 @@ developed together.
   encrypted at rest, task sync, and publish.
 - **Backup and import** — full-profile export/import as a single JSON document, plus a Loop
   Habit Tracker importer.
-- **Auth** — JWT access and refresh tokens, password reset by email (Resend).
+- **Auth** — JWT access and refresh tokens, password reset by email (Resend). New passwords need 8
+  characters, an uppercase letter, a lowercase letter and a number, and at most 72 bytes (bcrypt's limit).
 - **Readable URLs** — tasks, projects and habits each carry a server-assigned `slug` and a
   `GET /…/by-slug/{slug}` route.
 

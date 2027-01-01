@@ -11,10 +11,13 @@ logger = logging.getLogger(__name__)
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
+BCRYPT_MAX_BYTES = 72
+
+
 def _password_bytes(password: str) -> bytes:
-    """bcrypt reads only the first 72 bytes, and since 5.0 raises on anything
-    longer. Truncating keeps longer passwords hashed before that working."""
-    return password.encode()[:72]
+    """bcrypt 5 raises on anything longer. New passwords over the limit are
+    refused, but older versions cut them, so doing the same keeps those working."""
+    return password.encode()[:BCRYPT_MAX_BYTES]
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:

@@ -26,7 +26,7 @@ class TestUserOnboardingFlow:
                 "first_name": "Flow",
                 "last_name": "User",
                 "email": "flow@example.com",
-                "plaintext_password": "securepassword123",
+                "plaintext_password": "Securepassword123",
             },
         )
         assert register_response.status_code == 201
@@ -37,7 +37,7 @@ class TestUserOnboardingFlow:
         # Login with credentials
         login_response = await shared_client.post(
             "/auth/login",
-            data={"username": "flow_user", "password": "securepassword123"},
+            data={"username": "flow_user", "password": "Securepassword123"},
         )
         assert login_response.status_code == 200
         login_tokens = login_response.json()
@@ -60,12 +60,12 @@ class TestUserOnboardingFlow:
                 "first_name": "Habit",
                 "last_name": "User",
                 "email": "habit@example.com",
-                "plaintext_password": "password123",
+                "plaintext_password": "Password123",
             },
         )
         login_response = await shared_client.post(
             "/auth/login",
-            data={"username": "habit_user", "password": "password123"},
+            data={"username": "habit_user", "password": "Password123"},
         )
         token = login_response.json()["access_token"]
         shared_client.headers.update({"Authorization": f"Bearer {token}"})
@@ -100,14 +100,14 @@ class TestUserOnboardingFlow:
                 "first_name": "Onboard",
                 "last_name": "User",
                 "email": "onboard@example.com",
-                "plaintext_password": "password123",
+                "plaintext_password": "Password123",
             },
         )
 
         # Login
         login_response = await shared_client.post(
             "/auth/login",
-            data={"username": "onboard_user", "password": "password123"},
+            data={"username": "onboard_user", "password": "Password123"},
         )
         token = login_response.json()["access_token"]
         shared_client.headers.update({"Authorization": f"Bearer {token}"})

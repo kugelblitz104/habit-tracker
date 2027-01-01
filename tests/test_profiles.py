@@ -597,7 +597,7 @@ class TestRegisterCreatesDefaultProfile:
                 "first_name": "Fresh",
                 "last_name": "User",
                 "email": "freshuser@example.com",
-                "plaintext_password": "password123",
+                "plaintext_password": "Password123",
             },
         )
         assert response.status_code == 201

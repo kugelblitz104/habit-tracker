@@ -203,7 +203,7 @@ class TestSessions:
 
         await client.patch(
             f"/users/{user.id}",
-            json={"plaintext_password": "brandnewpassword1"},
+            json={"plaintext_password": "Brandnewpassword1"},
             headers=_bearer(tokens["access_token"]),
         )
 
@@ -252,7 +252,7 @@ class TestPasswordChangeRevokes:
             "/auth/reset-password",
             json={
                 "token": create_reset_token(data={"sub": str(user.id)}),
-                "new_password": "brandnewpassword1",
+                "new_password": "Brandnewpassword1",
             },
         )
         assert reset.status_code == 200
@@ -266,7 +266,7 @@ class TestPasswordChangeRevokes:
 
         response = await client.patch(
             f"/users/{user.id}",
-            json={"plaintext_password": "brandnewpassword1"},
+            json={"plaintext_password": "Brandnewpassword1"},
             headers=headers,
         )
         assert response.status_code == 200

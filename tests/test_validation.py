@@ -7,7 +7,14 @@ accepted, plus degenerate (empty/huge) result sets. If you're adding a test
 that asserts a 2xx happy path, it belongs there, not here.
 """
 
+import pytest
+
 from habit_tracker.constants import TrackerStatus
+from habit_tracker.core.security import (
+    create_access_token,
+    create_reset_token,
+    get_password_hash,
+)
 from tests.factories import (
     AdminUserFactory,
     HabitFactory,
@@ -29,7 +36,7 @@ class TestEmailValidation:
                 "first_name": "Valid",
                 "last_name": "User",
                 "email": "valid@example.com",
-                "plaintext_password": "password123",
+                "plaintext_password": "Password123",
             },
         )
         assert response.status_code == 201
@@ -43,7 +50,7 @@ class TestEmailValidation:
                 "first_name": "Invalid",
                 "last_name": "User",
                 "email": "invalidemail.com",
-                "plaintext_password": "password123",
+                "plaintext_password": "Password123",
             },
         )
         assert response.status_code == 422
@@ -57,7 +64,7 @@ class TestEmailValidation:
                 "first_name": "No",
                 "last_name": "Domain",
                 "email": "user@",
-                "plaintext_password": "password123",
+                "plaintext_password": "Password123",
             },
         )
         assert response.status_code == 422
@@ -71,7 +78,7 @@ class TestEmailValidation:
                 "first_name": "Special",
                 "last_name": "Char",
                 "email": "user<script>@example.com",
-                "plaintext_password": "password123",
+                "plaintext_password": "Password123",
             },
         )
         assert response.status_code == 422
@@ -352,7 +359,7 @@ class TestStringLengthValidation:
                 "first_name": "Empty",
                 "last_name": "Username",
                 "email": "empty@example.com",
-                "plaintext_password": "password123",
+                "plaintext_password": "Password123",
             },
         )
         assert response.status_code == 422
@@ -514,7 +521,7 @@ class TestRequiredFieldValidation:
                 "username": "noemail",
                 "first_name": "No",
                 "last_name": "Email",
-                "plaintext_password": "password123",
+                "plaintext_password": "Password123",
             },
         )
         assert response.status_code == 422
@@ -1123,4 +1130,77 @@ class TestReminderValidation:
         await login_as(user)
 
         response = await client.get(f"/profiles/{profile.id}")
+        assert response.status_code == 200
+
+
+class TestNewPasswordRules:
+    """Sign-up, password change and reset enforce the same rules."""
+
+    BAD = (
+        pytest.param("Short1", "at least 8 characters", id="short"),
+        pytest.param("password123", "an uppercase letter", id="no uppercase"),
+        pytest.param("PASSWORD123", "a lowercase letter", id="no lowercase"),
+        pytest.param("Passwordabc", "a number", id="no number"),
+        pytest.param("Pass1" + "a" * 68, "at most 72 bytes", id="73 bytes"),
+        # 38 characters, 73 bytes.
+        pytest.param("Pa1" + "é" * 35, "at most 72 bytes", id="73 bytes, accents"),
+    )
+
+    @staticmethod
+    async def _set_password(client, user, route, password):
+        profile = {
+            "username": "newname",
+            "first_name": "New",
+            "last_name": "Name",
+            "email": "newname@example.com",
+            "plaintext_password": password,
+        }
+        if route == "register":
+            return await client.post("/auth/register", json=profile)
+        if route == "reset":
+            token = create_reset_token(data={"sub": str(user.id)})
+            return await client.post(
+                "/auth/reset-password", json={"token": token, "new_password": password}
+            )
+        headers = {
+            "Authorization": f"Bearer {create_access_token(data={'sub': str(user.id)})}"
+        }
+        if route == "put":
+            return await client.put(f"/users/{user.id}", json=profile, headers=headers)
+        return await client.patch(
+            f"/users/{user.id}", json={"plaintext_password": password}, headers=headers
+        )
+
+    @pytest.mark.parametrize("route", ["register", "put", "patch", "reset"])
+    @pytest.mark.parametrize(("password", "reason"), BAD)
+    async def test_rejected(self, client, db_session, route, password, reason):
+        user = UserFactory()
+        await db_session.commit()
+
+        response = await self._set_password(client, user, route, password)
+
+        assert response.status_code == 422
+        assert reason in response.json()["detail"][0]["msg"]
+
+    @pytest.mark.parametrize("route", ["register", "put", "patch", "reset"])
+    async def test_72_bytes_accepted(self, client, db_session, route):
+        user = UserFactory()
+        await db_session.commit()
+
+        response = await self._set_password(client, user, route, "Pass1" + "a" * 67)
+
+        assert response.status_code in (200, 201)
+
+    async def test_sign_in_accepts_a_password_the_rules_refuse(
+        self, client, db_session
+    ):
+        """Accounts from before these rules keep their password."""
+        password = "x" * 100
+        user = UserFactory(password_hash=get_password_hash(password))
+        await db_session.commit()
+
+        response = await client.post(
+            "/auth/login", data={"username": user.username, "password": password}
+        )
+
         assert response.status_code == 200

@@ -4,7 +4,7 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from habit_tracker.core.clock import utc_now
 from habit_tracker.models._base import _StampedRead
-from habit_tracker.models._validators import non_blank_string
+from habit_tracker.models._validators import non_blank_string, validate_new_password
 
 
 # User Schemas
@@ -23,6 +23,11 @@ class UserBase(BaseModel):
 class UserCreate(UserBase):
     plaintext_password: str
 
+    @field_validator("plaintext_password")
+    @classmethod
+    def validate_plaintext_password(cls, v: str) -> str:
+        return validate_new_password(v)
+
 
 class UserRead(_StampedRead, UserBase):
     pass
@@ -35,6 +40,11 @@ class UserUpdate(BaseModel):
     email: EmailStr | None = None
     plaintext_password: str | None = None
     updated_date: datetime = Field(default_factory=utc_now)
+
+    @field_validator("plaintext_password")
+    @classmethod
+    def validate_plaintext_password(cls, v: str | None) -> str | None:
+        return validate_new_password(v)
 
 
 class UserList(BaseModel):
@@ -60,7 +70,12 @@ class ForgotPasswordRequest(BaseModel):
 
 class ResetPasswordRequest(BaseModel):
     token: str
-    new_password: str = Field(min_length=8)
+    new_password: str
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_new_password(cls, v: str) -> str:
+        return validate_new_password(v)
 
 
 class MessageResponse(BaseModel):
