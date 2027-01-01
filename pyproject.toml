@@ -24,6 +24,7 @@ dependencies = [
     "cryptography>=49.0.0",
     "http-ece>=1.2.1",
     "py-vapid>=1.9.6",
+    "mcp>=2.4.1",
 ]
 
 [tool.uv]

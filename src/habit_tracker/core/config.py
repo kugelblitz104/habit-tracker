@@ -1,3 +1,5 @@
+from urllib.parse import urlsplit
+
 from dotenv import load_dotenv
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -53,6 +55,26 @@ class Settings(BaseSettings):
     # Frontend page the reset link points at; the emailed URL is
     # f"{reset_url_base}?token=...". Set to the deployed frontend in prod.
     reset_url_base: str = "http://localhost:3000/reset-password"
+
+    # This API's own public address, which connected apps sign in to. Blank uses
+    # the domain Railway assigns, or localhost outside Railway. Changing it means
+    # every app has to be connected again.
+    api_url: str = ""
+    railway_public_domain: str = ""
+
+    @property
+    def public_api_url(self) -> str:
+        if self.api_url:
+            return self.api_url.rstrip("/")
+        if self.railway_public_domain:
+            return f"https://{self.railway_public_domain}"
+        return "http://localhost:8080"
+
+    @property
+    def web_url(self) -> str:
+        """The web app's address, taken from the reset page that it serves."""
+        parts = urlsplit(self.reset_url_base)
+        return f"{parts.scheme}://{parts.netloc}"
 
     # Fernet key (urlsafe base64, 32 bytes) used to encrypt integration PATs at
     # rest. Leave blank to derive a stable key from secret_key (works with no

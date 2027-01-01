@@ -29,3 +29,17 @@ window_seconds = 900
 [push_test]
 limit = 5
 window_seconds = 60
+
+# Signing in a connected app. The hosted Claude apps share a few addresses, so
+# these leave room for other people's Claude as well.
+[oauth]
+limit = 120
+window_seconds = 60
+
+[oauth_register]
+limit = 20
+window_seconds = 60
+
+[oauth_authorize]
+limit = 20
+window_seconds = 60

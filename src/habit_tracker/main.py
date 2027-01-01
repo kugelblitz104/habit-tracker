@@ -10,6 +10,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.middleware.cors import CORSMiddleware
 
+from habit_tracker.connector import oauth
 from habit_tracker.core.config import settings
 from habit_tracker.core.dependencies import get_db
 from habit_tracker.database import SessionLocal
@@ -17,6 +18,7 @@ from habit_tracker.routers import (
     auth,
     backup,
     calendar_connections,
+    connected_apps,
     countdown_categories,
     countdowns,
     habit_detail,
@@ -99,6 +101,8 @@ app.include_router(countdowns.router)
 app.include_router(backup.router)
 app.include_router(journal.router)
 app.include_router(push.router)
+app.include_router(connected_apps.router)
+app.router.routes.extend(oauth.oauth_routes())
 
 
 # Kept out of /openapi.json: the front-end generates its client from the schema,

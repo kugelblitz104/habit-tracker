@@ -30,6 +30,13 @@ from habit_tracker.models.calendar_connections import (
     CalendarEventRead,
     normalize_ics_url,
 )
+from habit_tracker.models.connected_apps import (
+    AppRequestAnswer,
+    AppRequestApproval,
+    AppRequestRead,
+    ConnectedAppList,
+    ConnectedAppRead,
+)
 from habit_tracker.models.countdown_categories import (
     CountdownCategoryCreate,
     CountdownCategoryList,
@@ -127,6 +134,9 @@ from habit_tracker.models.users import (
 )
 
 __all__ = [
+    "AppRequestAnswer",
+    "AppRequestApproval",
+    "AppRequestRead",
     "CalendarConnectionBackup",
     "CalendarConnectionCreate",
     "CalendarConnectionList",
@@ -134,6 +144,8 @@ __all__ = [
     "CalendarConnectionUpdate",
     "CalendarEventList",
     "CalendarEventRead",
+    "ConnectedAppList",
+    "ConnectedAppRead",
     "CountdownBackup",
     "CountdownCategoryBackup",
     "CountdownCategoryCreate",

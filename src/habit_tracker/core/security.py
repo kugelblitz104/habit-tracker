@@ -31,10 +31,13 @@ def get_password_hash(plain_password: str) -> str:
 def create_access_token(
     data: dict,
     expires_delta: timedelta = timedelta(minutes=settings.access_token_expiry_minutes),
+    token_type: str = "access",
 ):
     data_to_encode = data.copy()
 
-    data_to_encode.update({"exp": datetime.now(UTC) + expires_delta, "type": "access"})
+    data_to_encode.update(
+        {"exp": datetime.now(UTC) + expires_delta, "type": token_type}
+    )
 
     logger.debug("Creating access token")
 
