@@ -1,8 +1,8 @@
 # Image for local compose, deployment and CI. No build secrets, so it builds
 # on any Docker builder (Railway's Metal builder only supports type=cache
 # mounts, not type=secret).
-FROM python:3.11-slim-bullseye
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
+FROM python:3.11-slim-trixie
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /uvx /bin/
 
 USER root
 
@@ -40,4 +40,4 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=60s \
 
 # Venv binaries directly, not `uv run`, so no uv process stays resident; exec
 # makes uvicorn PID 1 instead of a child of sh.
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn src.habit_tracker.main:app --host 0.0.0.0 --port 8080"]
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn habit_tracker.main:app --host 0.0.0.0 --port 8080"]

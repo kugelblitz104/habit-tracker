@@ -13,8 +13,8 @@ class Settings(BaseSettings):
     # SECRET_KEY in environment fails at startup.
     secret_key: str = Field(min_length=1)
 
-    # cors_origins lived here but was never read; main.py reads CORS_ORIGINS
-    # from the environment directly via os.getenv(). Don't re-add it here.
+    # Comma-separated origins allowed to call the API from a browser.
+    cors_origins: str = ""
 
     # extra="ignore": the shared .env may hold tooling vars that aren't app
     # settings, so ignore unknown keys instead of failing to start.
