@@ -41,6 +41,9 @@ from habit_tracker.services import notifications, web_push
 CORS_ORIGINS = [o.strip() for o in settings.cors_origins.split(",") if o.strip()]
 
 logging.basicConfig(level=logging.INFO)
+# httpx logs every request URL at INFO, and a calendar feed's URL is a secret:
+# anyone who has it can read the calendar.
+logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 
 
